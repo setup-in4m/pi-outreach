@@ -4,3 +4,4 @@ dist/
 outreach-drafts/
 *.tsbuildinfo
 *.tokens.json
+.lean-ctx/
