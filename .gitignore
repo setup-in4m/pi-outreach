@@ -1,4 +1,6 @@
 .pi-subagents/
 node_modules/
 dist/
+outreach-drafts/
+*.tsbuildinfo
 *.tokens.json

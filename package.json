@@ -1,0 +1,50 @@
+{
+  "name": "pi-outreach",
+  "version": "0.1.0",
+  "description": "pi extension that drafts personalized outreach emails: Google Places discovery, website enrichment, DeepSeek personalization, Outlook drafts via Microsoft Graph (drafts only, never dispatches email)",
+  "type": "module",
+  "license": "MIT",
+  "keywords": [
+    "pi-package",
+    "pi-extension",
+    "outreach"
+  ],
+  "files": [
+    "index.ts",
+    "src/**/*.ts",
+    "templates/**",
+    "README.md",
+    "QA.md"
+  ],
+  "pi": {
+    "extensions": [
+      "./index.ts"
+    ]
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "node --experimental-strip-types --test test/unit/*.test.ts",
+    "check": "npm run build && npm run test"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*",
+    "typebox": "*"
+  },
+  "peerDependenciesMeta": {
+    "@earendil-works/pi-coding-agent": {
+      "optional": true
+    },
+    "typebox": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@earendil-works/pi-coding-agent": "^0.80.10",
+    "@types/node": "^24.0.0",
+    "typebox": "^1.1.38",
+    "typescript": "^5.9.0"
+  }
+}
