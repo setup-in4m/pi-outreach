@@ -73,7 +73,6 @@ export default function piOutreach(pi: ExtensionAPI): void {
       const graph = config.msClientId ? createGraphClient(config) : undefined;
       const deps: PipelineDeps = {
         places: createPlacesClient(config),
-        search,
         scraper: createScraper({
           findWebsite: config.searchProvider === "none" ? undefined : search.findWebsite,
         }),

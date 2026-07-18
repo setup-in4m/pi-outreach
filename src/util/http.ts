@@ -99,8 +99,21 @@ export async function httpJson<T = unknown>(opts: HttpJsonOptions): Promise<Http
     opts.signal?.addEventListener("abort", onExternalAbort, { once: true });
 
     let res: Response;
+    let text: string;
     try {
-      res = await fetchFn(opts.url, { method, headers, body: bodyText, signal: controller.signal });
+      try {
+        res = await fetchFn(opts.url, { method, headers, body: bodyText, signal: controller.signal });
+        // Read the body while the timer/abort scope is still active: a stalled
+        // body read must hit the per-attempt timeout (and external abort) too,
+        // not hang forever after the headers arrived.
+        text =
+          res.ok || opts.allowStatuses?.includes(res.status)
+            ? await res.text()
+            : await res.text().catch(() => "");
+      } finally {
+        clearTimeout(timer);
+        opts.signal?.removeEventListener("abort", onExternalAbort);
+      }
     } catch (error) {
       lastError = error;
       if (opts.signal?.aborted) throw error;
@@ -113,13 +126,9 @@ export async function httpJson<T = unknown>(opts: HttpJsonOptions): Promise<Http
       }
       await sleep(backoffMs(attempt, random));
       continue;
-    } finally {
-      clearTimeout(timer);
-      opts.signal?.removeEventListener("abort", onExternalAbort);
     }
 
     if (res.ok || opts.allowStatuses?.includes(res.status)) {
-      const text = await res.text();
       let data: T;
       try {
         data = (text.length > 0 ? JSON.parse(text) : {}) as T;
@@ -131,7 +140,7 @@ export async function httpJson<T = unknown>(opts: HttpJsonOptions): Promise<Http
       return { status: res.status, headers: res.headers, data };
     }
 
-    const errorBody = await res.text().catch(() => "");
+    const errorBody = text;
     const error = new HttpError(
       `HTTP ${res.status} from ${opts.url}${errorBody ? `: ${errorBody.slice(0, 300)}` : ""}`,
       res.status,

@@ -7,7 +7,6 @@ import type {
   PipelineReport,
 } from "./types.ts";
 import type { PlacesClient } from "./clients/places.ts";
-import type { SearchClient } from "./clients/search.ts";
 import type { GraphClient } from "./clients/graph.ts";
 import type { Scraper } from "./enrich/scraper.ts";
 import type { Personalizer } from "./personalize/personalizer.ts";
@@ -28,7 +27,6 @@ export interface OutreachParams {
 
 export interface PipelineDeps {
   places: PlacesClient;
-  search?: SearchClient;
   scraper: Scraper;
   personalizer: Personalizer;
   graph?: GraphClient;
@@ -118,6 +116,7 @@ export async function runOutreach(
   };
 
   // --- discovery ---
+  signal?.throwIfAborted();
   say(`Searching Google Places for "${query}" (up to ${maxResults} results)…`);
   const businesses = await deps.places.textSearch(query, maxResults, signal);
   if (businesses.length === 0) {
@@ -145,6 +144,7 @@ export async function runOutreach(
   }
 
   // --- enrichment (concurrency 3, non-fatal) ---
+  signal?.throwIfAborted();
   say("Enriching businesses from their websites…");
   const enrichLimiter = deps.enrichLimiter ?? new RateLimiter(0, 3);
   await Promise.all(
@@ -162,8 +162,10 @@ export async function runOutreach(
   );
 
   // --- personalization (serial) ---
+  signal?.throwIfAborted();
   say("Personalizing emails…");
   for (const item of items) {
+    signal?.throwIfAborted();
     try {
       item.email = await deps.personalizer.personalize(
         item.business,
@@ -180,6 +182,7 @@ export async function runOutreach(
         });
       }
     } catch (error) {
+      if (signal?.aborted) throw error; // user abort must fail the run, not skip the item
       item.outcome.stageFailures.push({
         stage: "personalization",
         message: error instanceof Error ? error.message : String(error),
@@ -190,6 +193,7 @@ export async function runOutreach(
   }
 
   // --- Graph auth (once, only when not dry-run) ---
+  signal?.throwIfAborted();
   if (!dryRun) {
     if (!deps.graph) {
       flipToDryRun("Graph client unavailable — writing local drafts");
@@ -207,14 +211,17 @@ export async function runOutreach(
   }
 
   // --- draft (serial) ---
+  signal?.throwIfAborted();
   say(dryRun ? "Writing local draft files…" : "Creating Outlook drafts…");
   for (const item of items) {
+    signal?.throwIfAborted();
     if (item.outcome.skipped || !item.email) continue;
     const mode: DraftMode = dryRun ? "dry-run" : "outlook";
     try {
       const record = await deps.draftWriter.write(item.business, item.email, item.enrichment, mode, signal);
       item.outcome.draftLocation = record.location;
     } catch (error) {
+      if (signal?.aborted) throw error; // user abort must fail the run, not skip the item
       if (!dryRun && error instanceof HttpError && error.status === 401) {
         flipToDryRun("Graph returned 401 mid-run — remaining drafts written locally");
         try {
@@ -222,6 +229,7 @@ export async function runOutreach(
           item.outcome.draftLocation = record.location;
           continue;
         } catch (retryError) {
+          if (signal?.aborted) throw retryError;
           item.outcome.stageFailures.push({
             stage: "draft",
             message: retryError instanceof Error ? retryError.message : String(retryError),

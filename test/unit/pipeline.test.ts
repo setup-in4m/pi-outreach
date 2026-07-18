@@ -14,6 +14,7 @@ import { createPersonalizer } from "../../src/personalize/personalizer.ts";
 import { createDraftWriter } from "../../src/output/drafts.ts";
 import { parseTemplate } from "../../src/personalize/template.ts";
 import { RateLimiter } from "../../src/util/rate-limiter.ts";
+import { StageError } from "../../src/util/errors.ts";
 import type { OutreachConfig } from "../../src/config.ts";
 import type { Business } from "../../src/types.ts";
 import { createMockFetch, noSleep, type MockFetch, type MockRoute } from "../helpers/mock-fetch.ts";
@@ -57,7 +58,6 @@ function buildDeps(
   const search = createSearchClient(config, { ...fast, limiter: fastLimiter() });
   return {
     places: createPlacesClient(config, { ...fast, limiter: fastLimiter() }),
-    search,
     scraper: createScraper({
       fetchFn: mock.fetchFn,
       findWebsite: config.searchProvider === "none" ? undefined : search.findWebsite,
@@ -355,6 +355,24 @@ test("QA-14: configured secrets never appear in report or progress output", asyn
   // the redacted fallback reason still surfaces, masked
   const alpha = report.outcomes[0];
   assert.ok(alpha.fallbackReason?.includes("***"));
+});
+
+test("Places 403 → runOutreach rejects with a discovery StageError, no downstream traffic", async () => {
+  const mock = createMockFetch([{ match: "places:searchText", status: 403, text: "forbidden" }]);
+  const config = makeConfig({ deepseekApiKey: "DSKEY", secrets: ["PLACESKEY", "DSKEY"] });
+  const deps = buildDeps(config, mock);
+
+  await assert.rejects(
+    runOutreach({ query: "plumbers", maxResults: 3 }, config, deps),
+    (error: unknown) =>
+      error instanceof StageError &&
+      error.stage === "discovery" &&
+      /HTTP 403/.test(error.message) &&
+      /GOOGLE_PLACES_API_KEY/.test(error.message),
+  );
+  // Only the discovery call happened — no reviews, website, DeepSeek, or Graph fetches.
+  assert.equal(mock.calls.length, 1);
+  assert.ok(mock.calls.every((call) => call.url.includes("places:searchText")));
 });
 
 test("Graph 401 mid-run downgrades remaining drafts to dry-run", async () => {

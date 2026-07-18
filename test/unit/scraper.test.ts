@@ -54,6 +54,14 @@ test("unreachable host yields ok:false (non-fatal)", async () => {
   assert.ok(result.failureReason?.includes("site unreachable"));
 });
 
+test("hanging site fetch hits the scraper timeout and yields ok:false (non-fatal)", async () => {
+  const mock = createMockFetch([{ match: "alpha.example", hang: true }]);
+  const scraper = createScraper({ fetchFn: mock.fetchFn, timeoutMs: 20 });
+  const result = await scraper.enrich(business({ websiteUri: "https://alpha.example/" }));
+  assert.equal(result.ok, false);
+  assert.ok(result.failureReason?.includes("timed out after 20 ms"));
+});
+
 test("non-HTML content type is rejected", async () => {
   const mock = createMockFetch([
     { match: "alpha.example", text: "%PDF-1.4", headers: { "content-type": "application/pdf" } },

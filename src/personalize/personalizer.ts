@@ -151,6 +151,7 @@ export function createPersonalizer(deps: PersonalizerDeps = {}): Personalizer {
       }
       return fallback("invalid response (model did not return valid JSON)");
     } catch (error) {
+      if (signal?.aborted) throw error; // user abort must not degrade into a fallback "success"
       if (error instanceof HttpError && error.status === 401) {
         disabled = true;
         disabledReason =

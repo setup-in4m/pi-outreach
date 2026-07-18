@@ -135,7 +135,8 @@ export function createScraper(deps: ScraperDeps = {}): Scraper {
     if (!url && deps.findWebsite) {
       try {
         url = await deps.findWebsite(business.name, business.address, signal);
-      } catch {
+      } catch (error) {
+        if (signal?.aborted) throw error; // user abort must not degrade into ok:false
         url = undefined;
       }
     }
@@ -174,6 +175,7 @@ export function createScraper(deps: ScraperDeps = {}): Scraper {
         contactEmail: extractMailto(mailtoSource),
       };
     } catch (error) {
+      if (signal?.aborted) throw error; // user abort must not degrade into ok:false
       return {
         ok: false,
         siteText: "",

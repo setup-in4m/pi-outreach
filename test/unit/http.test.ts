@@ -123,3 +123,32 @@ test("pre-aborted signal rejects before any fetch", async () => {
   );
   assert.equal(mock.calls.length, 0);
 });
+
+test("per-attempt timeout fires on a hanging fetch (headers never arrive)", async () => {
+  const mock = createMockFetch([{ match: "api.test", hang: true }]);
+  await assert.rejects(
+    httpJson({ url: "https://api.test/x", fetchFn: mock.fetchFn, timeoutMs: 20, retries: 0 }),
+    (error: unknown) => error instanceof HttpError && /timed out after 20 ms/.test(error.message),
+  );
+  assert.equal(mock.calls.length, 1);
+});
+
+test("stalled body read after headers hits the per-attempt timeout instead of hanging", async () => {
+  const mock = createMockFetch([{ match: "api.test", hangBody: true, text: '{"partial":' }]);
+  await assert.rejects(
+    httpJson({ url: "https://api.test/x", fetchFn: mock.fetchFn, timeoutMs: 20, retries: 0 }),
+    (error: unknown) => error instanceof HttpError && /timed out after 20 ms/.test(error.message),
+  );
+  assert.equal(mock.calls.length, 1);
+});
+
+test("external abort cancels a stalled body read and is not retried", async () => {
+  const mock = createMockFetch([{ match: "api.test", hangBody: true }]);
+  const controller = new AbortController();
+  setTimeout(() => controller.abort(new Error("user cancelled")), 10);
+  await assert.rejects(
+    httpJson({ url: "https://api.test/x", fetchFn: mock.fetchFn, signal: controller.signal }),
+    /user cancelled/,
+  );
+  assert.equal(mock.calls.length, 1);
+});
