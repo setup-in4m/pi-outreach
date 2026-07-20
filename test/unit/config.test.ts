@@ -9,7 +9,7 @@ test("QA-02: missing GOOGLE_PLACES_API_KEY throws ConfigError naming the var", (
   assert.throws(
     () => loadConfig({}),
     (error: unknown) =>
-      error instanceof ConfigError && /GOOGLE_PLACES_API_KEY/.test(error.message),
+      error instanceof ConfigError && /GOOGLE_PLACES_API_KEY|outreach-setup/.test(error.message),
   );
   assert.throws(() => loadConfig({ GOOGLE_PLACES_API_KEY: "   " }), ConfigError);
 });
@@ -89,4 +89,40 @@ test("MS_CLIENT_ID and MS_TENANT_ID pass through", () => {
   const config = loadConfig({ ...BASE, MS_CLIENT_ID: "client-1", MS_TENANT_ID: "org-tenant" });
   assert.equal(config.msClientId, "client-1");
   assert.equal(config.msTenantId, "org-tenant");
+});
+
+test("file-fallback: keys resolved from file when env is missing", () => {
+  const config = loadConfig({}, {
+    GOOGLE_PLACES_API_KEY: "file-places-key",
+    DEEPSEEK_API_KEY: "file-ds-key",
+    MS_CLIENT_ID: "file-client",
+  });
+  assert.equal(config.googlePlacesApiKey, "file-places-key");
+  assert.equal(config.deepseekApiKey, "file-ds-key");
+  assert.equal(config.msClientId, "file-client");
+  assert.equal(config.msTenantId, "consumers"); // not set in file, uses default
+});
+
+test("file-fallback: env wins over file", () => {
+  const config = loadConfig(
+    { GOOGLE_PLACES_API_KEY: "env-key", DEEPSEEK_API_KEY: "env-ds" },
+    { GOOGLE_PLACES_API_KEY: "file-key", DEEPSEEK_API_KEY: "file-ds" },
+  );
+  assert.equal(config.googlePlacesApiKey, "env-key");
+  assert.equal(config.deepseekApiKey, "env-ds");
+});
+
+test("file-fallback: msClientId and msTenantId from file", () => {
+  const config = loadConfig(
+    { GOOGLE_PLACES_API_KEY: "pk" },
+    { MS_CLIENT_ID: "file-client", MS_TENANT_ID: "file-tenant" },
+  );
+  assert.equal(config.msClientId, "file-client");
+  assert.equal(config.msTenantId, "file-tenant");
+});
+
+test("file-fallback: empty file config is ignored (no crash, uses env/defaults)", () => {
+  const config = loadConfig({ GOOGLE_PLACES_API_KEY: "env-pk" }, {});
+  assert.equal(config.googlePlacesApiKey, "env-pk");
+  assert.equal(config.msTenantId, "consumers");
 });

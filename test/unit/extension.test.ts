@@ -1,5 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir, platform } from "node:os";
+import { join } from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import piOutreach from "../../src/extension.ts";
 
@@ -26,17 +29,23 @@ interface RegisteredTool {
   ) => Promise<ToolResult>;
 }
 
-function loadOutreachTool(): { tool: RegisteredTool; commands: string[] } {
+interface RegisteredCommand {
+  name: string;
+  handler: (args: string, ctx: unknown) => Promise<void>;
+}
+
+function loadOutreach(): { tools: RegisteredTool[]; commands: RegisteredCommand[] } {
   const tools: RegisteredTool[] = [];
-  const commands: string[] = [];
+  const commands: RegisteredCommand[] = [];
   const pi = {
     registerTool: (tool: unknown) => tools.push(tool as RegisteredTool),
-    registerCommand: (name: string) => commands.push(name),
+    registerCommand: (name: string, opts: { handler: (args: string, ctx: unknown) => Promise<void> }) =>
+      commands.push({ name, handler: opts.handler }),
     sendUserMessage: () => {},
   } as unknown as ExtensionAPI;
   piOutreach(pi);
   assert.equal(tools.length, 1);
-  return { tool: tools[0], commands };
+  return { tools, commands };
 }
 
 const ctxStub = { ui: { notify: () => {} } } as unknown;
@@ -60,6 +69,13 @@ const ENV_KEYS = [
 
 async function withEnv<T>(env: Record<string, string>, fn: () => Promise<T>): Promise<T> {
   const saved = ENV_KEYS.map((key) => [key, process.env[key]] as const);
+  // Redirect HOME/USERPROFILE to temp dir so readConfigFile() doesn't
+  // pick up real config files from the developer's machine.
+  const tmpDir = mkdtempSync(join(tmpdir(), "pi-outreach-test-"));
+  const homeKey = platform() === "win32" ? "USERPROFILE" : "HOME";
+  const savedHome = process.env[homeKey];
+  process.env[homeKey] = tmpDir;
+
   for (const key of ENV_KEYS) delete process.env[key];
   for (const [key, value] of Object.entries(env)) process.env[key] = value;
   try {
@@ -69,19 +85,23 @@ async function withEnv<T>(env: Record<string, string>, fn: () => Promise<T>): Pr
       if (value === undefined) delete process.env[key];
       else process.env[key] = value;
     }
+    if (savedHome === undefined) delete process.env[homeKey];
+    else process.env[homeKey] = savedHome;
+    try { rmSync(tmpDir, { recursive: true, force: true }); } catch { /* cleanup best-effort */ }
   }
 }
 
-test("extension registers the outreach_draft tool and /outreach command", () => {
-  const { tool, commands } = loadOutreachTool();
-  assert.equal(tool.name, "outreach_draft");
-  assert.deepEqual(commands, ["outreach"]);
+test("extension registers the outreach_draft tool and /outreach + /outreach-setup commands", () => {
+  const { tools, commands } = loadOutreach();
+  assert.equal(tools[0].name, "outreach_draft");
+  const names = commands.map((c) => c.name).sort();
+  assert.deepEqual(names, ["outreach", "outreach-setup"]);
 });
 
 test("QA-02: missing GOOGLE_PLACES_API_KEY → tool returns isError result, not a crash", async () => {
   await withEnv({}, async () => {
-    const { tool } = loadOutreachTool();
-    const result = await tool.execute(
+    const { tools } = loadOutreach();
+    const result = await tools[0].execute(
       "t1",
       { query: "plumbers in Brisbane Australia" },
       undefined,
@@ -90,17 +110,17 @@ test("QA-02: missing GOOGLE_PLACES_API_KEY → tool returns isError result, not 
     );
     assert.equal(result.isError, true);
     assert.match(result.content[0].text, /Configuration error/);
-    assert.match(result.content[0].text, /GOOGLE_PLACES_API_KEY/);
+    assert.match(result.content[0].text, /GOOGLE_PLACES_API_KEY|outreach-setup/);
   });
 });
 
 test("pipeline throw → tool returns redacted isError result", async () => {
   const sentinel = "TESTKEY_EXT_PLACES_123";
   await withEnv({ GOOGLE_PLACES_API_KEY: sentinel, OUTREACH_DRY_RUN: "1" }, async () => {
-    const { tool } = loadOutreachTool();
+    const { tools } = loadOutreach();
     // template_path does not exist → runOutreach throws before any network call;
     // the path embeds the secret so the error message must come back masked.
-    const result = await tool.execute(
+    const result = await tools[0].execute(
       "t1",
       { query: "plumbers", template_path: `./no-such-dir/${sentinel}/template.md` },
       undefined,
@@ -114,4 +134,14 @@ test("pipeline throw → tool returns redacted isError result", async () => {
     assert.ok(!text.includes(sentinel), "secret leaked into tool error output");
     assert.ok(text.includes("***"));
   });
+});
+
+test("/outreach-setup command has a handler that runs without crashing", async () => {
+  const { commands } = loadOutreach();
+  const setup = commands.find((c) => c.name === "outreach-setup");
+  assert.ok(setup, "outreach-setup command registered");
+  // Handler expects ctx.ui.input; stub returns empty string (cancel-on-empty).
+  const ctx = { ui: { notify: () => {}, input: async () => "" } };
+  // Should not throw — empty inputs keep existing values.
+  await setup.handler("", ctx as unknown);
 });

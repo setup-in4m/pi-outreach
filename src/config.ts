@@ -1,3 +1,4 @@
+import type { ConfigFile } from "./config-store.ts";
 import { ConfigError } from "./util/errors.ts";
 
 export type SearchProviderName = "brave" | "tavily" | "none";
@@ -30,27 +31,51 @@ function clean(value: string | undefined): string | undefined {
   return trimmed ? trimmed : undefined;
 }
 
-export function loadConfig(env: Record<string, string | undefined> = process.env): OutreachConfig {
+/** Resolve an API key: env first, then file fallback. */
+function resolveKey(
+  env: Record<string, string | undefined>,
+  envName: string,
+  fileKeys: ConfigFile | undefined,
+  fileName: keyof ConfigFile,
+): string | undefined {
+  const fromEnv = clean(env[envName]);
+  if (fromEnv) return fromEnv;
+  return fileKeys?.[fileName] ?? undefined;
+}
+
+/**
+ * Load outreach configuration. Keys are resolved in priority order:
+ * 1. Environment variables (highest)
+ * 2. Config file persisted by /outreach-setup
+ *
+ * @param env - Environment variables (defaults to process.env)
+ * @param fileKeys - Optional config file values (env wins over file)
+ */
+export function loadConfig(
+  env: Record<string, string | undefined> = process.env,
+  fileKeys?: ConfigFile,
+): OutreachConfig {
   const warnings: string[] = [];
 
-  const googlePlacesApiKey = clean(env.GOOGLE_PLACES_API_KEY);
+  // Resolve all API keys: env wins, file is fallback
+  const googlePlacesApiKey = resolveKey(env, "GOOGLE_PLACES_API_KEY", fileKeys, "GOOGLE_PLACES_API_KEY");
   if (!googlePlacesApiKey) {
     throw new ConfigError(
       'GOOGLE_PLACES_API_KEY is not set. Create an API key with "Places API (New)" enabled ' +
         "in the Google Cloud console (https://console.cloud.google.com/apis/library/places.googleapis.com) " +
-        "and export it as GOOGLE_PLACES_API_KEY.",
+        "and export it as GOOGLE_PLACES_API_KEY, or run /outreach-setup to configure it interactively.",
     );
   }
 
-  const deepseekApiKey = clean(env.DEEPSEEK_API_KEY);
+  const deepseekApiKey = resolveKey(env, "DEEPSEEK_API_KEY", fileKeys, "DEEPSEEK_API_KEY");
   if (!deepseekApiKey) {
     warnings.push(
       "DEEPSEEK_API_KEY is not set — personalization is disabled; drafts will use the raw template with basic placeholder substitution.",
     );
   }
 
-  const braveApiKey = clean(env.BRAVE_API_KEY);
-  const tavilyApiKey = clean(env.TAVILY_API_KEY);
+  const braveApiKey = resolveKey(env, "BRAVE_API_KEY", fileKeys, "BRAVE_API_KEY");
+  const tavilyApiKey = resolveKey(env, "TAVILY_API_KEY", fileKeys, "TAVILY_API_KEY");
 
   const rawProvider = (clean(env.OUTREACH_SEARCH_PROVIDER) ?? "none").toLowerCase();
   if (!VALID_PROVIDERS.includes(rawProvider as SearchProviderName)) {
@@ -85,6 +110,10 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     }
   }
 
+  // msClientId and msTenantId also get file fallback
+  const msClientId = resolveKey(env, "MS_CLIENT_ID", fileKeys, "MS_CLIENT_ID");
+  const msTenantId = resolveKey(env, "MS_TENANT_ID", fileKeys, "MS_TENANT_ID") ?? "consumers";
+
   const secrets = [googlePlacesApiKey, deepseekApiKey, braveApiKey, tavilyApiKey].filter(
     (value): value is string => Boolean(value),
   );
@@ -97,8 +126,8 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     searchProvider,
     braveApiKey,
     tavilyApiKey,
-    msClientId: clean(env.MS_CLIENT_ID),
-    msTenantId: clean(env.MS_TENANT_ID) ?? "consumers",
+    msClientId,
+    msTenantId,
     dryRun: clean(env.OUTREACH_DRY_RUN) === "1",
     outputDir: clean(env.OUTREACH_OUTPUT_DIR) ?? "./outreach-drafts",
     templatePath: clean(env.OUTREACH_TEMPLATE),

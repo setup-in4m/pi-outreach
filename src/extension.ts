@@ -1,6 +1,7 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
 import { loadConfig } from "./config.ts";
+import { readConfigFile } from "./config-store.ts";
 import { ConfigError } from "./util/errors.ts";
 import { redact } from "./util/redact.ts";
 import { createPlacesClient } from "./clients/places.ts";
@@ -11,6 +12,7 @@ import { createScraper } from "./enrich/scraper.ts";
 import { createPersonalizer } from "./personalize/personalizer.ts";
 import { createDraftWriter } from "./output/drafts.ts";
 import { formatReport, runOutreach, type PipelineDeps } from "./pipeline.ts";
+import { outreachSetupHandler } from "./setup.ts";
 
 export default function piOutreach(pi: ExtensionAPI): void {
   pi.registerTool({
@@ -49,7 +51,8 @@ export default function piOutreach(pi: ExtensionAPI): void {
     async execute(_toolCallId, params, signal, onUpdate, ctx) {
       let config;
       try {
-        config = loadConfig();
+        const fileConfig = readConfigFile();
+        config = loadConfig(process.env, fileConfig);
       } catch (error) {
         if (error instanceof ConfigError) {
           return {
@@ -127,5 +130,10 @@ export default function piOutreach(pi: ExtensionAPI): void {
         `Run the outreach_draft tool with query "${query}". When it finishes, show me the full report and where the drafts were saved.`,
       );
     },
+  });
+
+  pi.registerCommand("outreach-setup", {
+    description: "Configure API keys for pi-outreach interactively",
+    handler: outreachSetupHandler,
   });
 }
