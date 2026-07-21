@@ -9,6 +9,7 @@ import { createSearchClient } from "./clients/search.ts";
 import { createDeepSeekClient } from "./clients/deepseek.ts";
 import { createGraphClient } from "./clients/graph.ts";
 import { createScraper } from "./enrich/scraper.ts";
+import { createJinaClient } from "./enrich/jina.ts";
 import { createPersonalizer } from "./personalize/personalizer.ts";
 import { createDraftWriter } from "./output/drafts.ts";
 import { formatReport, runOutreach, type PipelineDeps } from "./pipeline.ts";
@@ -80,6 +81,7 @@ export default function piOutreach(pi: ExtensionAPI): void {
         places: createPlacesClient(config),
         scraper: createScraper({
           findWebsite: config.searchProvider === "none" ? undefined : search.findWebsite,
+          jina: createJinaClient(config),
         }),
         personalizer: createPersonalizer({
           deepseek: config.deepseekApiKey ? createDeepSeekClient(config) : undefined,

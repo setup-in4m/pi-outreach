@@ -1,7 +1,7 @@
-Subject: Quick idea for {{businessName}}
+Subject: {{businessName}} × AI
 
 <!--
-This is the default pi-outreach email template.
+This is the default pi-outreach email template for IN4M (in4m.au).
 
 How to customize:
   - The first line starting with "Subject:" becomes the draft subject.
@@ -17,13 +17,17 @@ How to customize:
 
 Hi {{businessName}} team,
 
-I came across your business and was impressed by what you do. I work with
-local businesses like yours and believe there is a real opportunity to help.
+With AI changing how every industry works, most businesses I speak to are
+fielding questions from their team but aren't sure where to start — what's
+useful, what's hype, what's worth the money.
+
+I run IN4M. We build tailored AI training: we learn your tools and
+workflows first, then teach your team what actually matters. Leadership
+through to devs, half-day to multi-week, in-person or online.
 
 {{offerSummary}}
 
-If this sounds interesting, I'd love to hear back — happy to share more
-details whenever suits you.
+Open to a short call to see if there's a fit?
 
-Best regards,
 {{senderName}}
+IN4M · in4m.au

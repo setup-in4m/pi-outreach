@@ -11,6 +11,7 @@ export interface ConfigFile {
   TAVILY_API_KEY?: string;
   MS_CLIENT_ID?: string;
   MS_TENANT_ID?: string;
+  JINA_API_KEY?: string;
 }
 
 /** Human-readable labels for each config field. */
@@ -21,6 +22,7 @@ export const CONFIG_FIELD_LABELS: Record<keyof ConfigFile, string> = {
   TAVILY_API_KEY: "Tavily Search API key (optional web-search provider)",
   MS_CLIENT_ID: "Microsoft Entra app client ID (for Outlook drafts)",
   MS_TENANT_ID: "Microsoft tenant ID (default: consumers)",
+  JINA_API_KEY: "Jina Reader API key (for JS-rendered page scraping)",
 };
 
 function configDir(): string {
@@ -55,6 +57,7 @@ export function readConfigFile(): ConfigFile | undefined {
       "TAVILY_API_KEY",
       "MS_CLIENT_ID",
       "MS_TENANT_ID",
+      "JINA_API_KEY",
     ];
     for (const key of keys) {
       const value = obj[key];
@@ -80,6 +83,7 @@ export function writeConfigFile(config: ConfigFile): void {
     "TAVILY_API_KEY",
     "MS_CLIENT_ID",
     "MS_TENANT_ID",
+    "JINA_API_KEY",
   ] as const) {
     if (config[key]) ordered[key] = config[key];
   }

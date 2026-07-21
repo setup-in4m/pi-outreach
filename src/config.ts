@@ -13,6 +13,7 @@ export interface OutreachConfig {
   tavilyApiKey?: string;
   msClientId?: string;
   msTenantId: string;
+  jinaApiKey?: string;
   dryRun: boolean;
   outputDir: string;
   templatePath?: string;
@@ -113,8 +114,9 @@ export function loadConfig(
   // msClientId and msTenantId also get file fallback
   const msClientId = resolveKey(env, "MS_CLIENT_ID", fileKeys, "MS_CLIENT_ID");
   const msTenantId = resolveKey(env, "MS_TENANT_ID", fileKeys, "MS_TENANT_ID") ?? "consumers";
+  const jinaApiKey = resolveKey(env, "JINA_API_KEY", fileKeys, "JINA_API_KEY");
 
-  const secrets = [googlePlacesApiKey, deepseekApiKey, braveApiKey, tavilyApiKey].filter(
+  const secrets = [googlePlacesApiKey, deepseekApiKey, braveApiKey, tavilyApiKey, jinaApiKey].filter(
     (value): value is string => Boolean(value),
   );
 
@@ -128,6 +130,7 @@ export function loadConfig(
     tavilyApiKey,
     msClientId,
     msTenantId,
+    jinaApiKey,
     dryRun: clean(env.OUTREACH_DRY_RUN) === "1",
     outputDir: clean(env.OUTREACH_OUTPUT_DIR) ?? "./outreach-drafts",
     templatePath: clean(env.OUTREACH_TEMPLATE),

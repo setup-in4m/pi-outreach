@@ -1,19 +1,23 @@
 import type { Business, Enrichment } from "../types.ts";
 import { htmlToText } from "./html-to-text.ts";
+import type { JinaClient } from "./jina.ts";
 
 /**
- * Website enrichment: fetch the business homepage (plus at most one secondary
- * page when the homepage is thin), convert to text, and extract a best-effort
- * mailto: contact address. Any failure yields ok:false — the pipeline treats
- * enrichment failures as non-fatal and proceeds with Places data only.
+ * Website enrichment: hybrid scraper that tries Jina Reader first (handles
+ * SPAs, JS rendering, returns clean markdown) and falls back to direct fetch
+ * + HTML extraction when Jina is unavailable, rate-limited, or returns thin
+ * content.
  *
- * Etiquette: only the business's own site, ≤ 2 pages, honest UA, 500 KB cap.
+ * Etiquette: only the business's own site, ≤ 2 pages, honest UA, 500 KB cap
+ * (direct fetch only; Jina handles its own limits).
  */
 
 export interface ScraperDeps {
   fetchFn?: typeof fetch;
   /** Optional search-provider lookup used when the business has no websiteUri. */
   findWebsite?: (businessName: string, address: string, signal?: AbortSignal) => Promise<string | undefined>;
+  /** Jina Reader client for JS-rendered pages. When set, Jina is tried first. */
+  jina?: JinaClient;
   timeoutMs?: number;
 }
 
@@ -145,6 +149,38 @@ export function createScraper(deps: ScraperDeps = {}): Scraper {
     }
 
     const normalized = normalizeUrl(url);
+
+    // ── Jina Reader (handles SPAs, JS rendering) ──
+    if (deps.jina) {
+      try {
+        const jr = await deps.jina.fetch(normalized, signal);
+        if (jr.ok && jr.markdown.length >= MIN_TEXT_CHARS) {
+          const text = jr.markdown.length > MAX_TEXT_CHARS
+            ? jr.markdown.slice(0, MAX_TEXT_CHARS)
+            : jr.markdown;
+          // Quick direct fetch just for mailto extraction (Jina returns markdown, not HTML)
+          let contactEmail: string | undefined;
+          try {
+            const quick = await fetchPage(normalized, signal);
+            contactEmail = extractMailto(quick.html);
+          } catch {
+            // mailto is best-effort only
+          }
+          return {
+            ok: true,
+            siteText: text,
+            fetchedUrl: normalized,
+            title: jr.title,
+            contactEmail,
+          };
+        }
+        // Jina returned thin content — fall through to direct fetch
+      } catch {
+        // Jina threw (network error etc.) — fall through to direct fetch
+      }
+    }
+
+    // ── Direct fetch fallback ──
     try {
       const homepage = await fetchPage(normalized, signal);
       const extracted = htmlToText(homepage.html);

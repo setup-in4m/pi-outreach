@@ -199,7 +199,7 @@ test("QA-03: no DeepSeek key → template fallback drafts, zero DeepSeek calls",
   assert.equal(mock.callsTo("api.deepseek.com").length, 0);
   const alphaEml = readFileSync(report.outcomes[0].draftLocation!, "utf8");
   assert.ok(alphaEml.includes("Subject: Hi Alpha"));
-  assert.ok(alphaEml.includes("Body for Alpha from {{senderName}}"));
+  assert.ok(alphaEml.includes("Body for Alpha from Michael Poole"));
 });
 
 test("QA-04: zero Places results ends cleanly with an explanatory report", async () => {

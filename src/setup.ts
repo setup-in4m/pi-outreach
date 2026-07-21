@@ -14,6 +14,7 @@ const ALL_KEYS: (keyof ConfigFile)[] = [
   "TAVILY_API_KEY",
   "MS_CLIENT_ID",
   "MS_TENANT_ID",
+  "JINA_API_KEY",
 ];
 
 /**
