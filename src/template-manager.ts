@@ -1,6 +1,4 @@
 import type { ExtensionCommandContext } from "@earendil-works/pi-coding-agent";
-import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 import {
   readTemplateFile,
   writeTemplateFile,
@@ -9,11 +7,8 @@ import {
   writeSystemPromptFile,
   hasSystemPromptFile,
   DEFAULT_SYSTEM_PROMPT,
+  DEFAULT_TEMPLATE,
 } from "./template-store.ts";
-
-const BUNDLED_TEMPLATE_PATH = fileURLToPath(
-  new URL("../../templates/outreach-template.md", import.meta.url),
-);
 
 /**
  * /outreach-template [template|prompt]
@@ -23,7 +18,7 @@ const BUNDLED_TEMPLATE_PATH = fileURLToPath(
  * "template" — shortcut: open template editor directly
  * "prompt"  — shortcut: open system prompt editor directly
  *
- * Editor always pre-fills with current content (saved if any, else bundled/button default).
+ * Editor always pre-fills with current content (saved if any, else bundled default).
  * Validation: template must have a "Subject:" line on save.
  */
 export async function templateManagerHandler(args: string, ctx: ExtensionCommandContext): Promise<void> {
@@ -57,7 +52,7 @@ export async function templateManagerHandler(args: string, ctx: ExtensionCommand
 
 async function editTemplate(ctx: ExtensionCommandContext): Promise<void> {
   const current = readTemplateFile();
-  const prefill = current ?? safeRead(BUNDLED_TEMPLATE_PATH) ?? "";
+  const prefill = current ?? DEFAULT_TEMPLATE;
   const result = await ctx.ui.editor("Edit outreach email template", prefill);
   if (result === undefined) {
     ctx.ui.notify("Template editing cancelled — no changes saved.", "warning");
@@ -90,13 +85,4 @@ async function editSystemPrompt(ctx: ExtensionCommandContext): Promise<void> {
     `System prompt saved ${hasSystemPromptFile() ? "(custom)" : ""} — will be used on next /outreach run.`,
     "info",
   );
-}
-
-/** Read a file, return undefined on any error. */
-function safeRead(path: string): string | undefined {
-  try {
-    return readFileSync(path, "utf-8");
-  } catch {
-    return undefined;
-  }
 }

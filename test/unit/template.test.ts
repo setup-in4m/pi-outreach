@@ -61,7 +61,7 @@ test("falls back to the bundled default template", () => {
   const template = loadTemplate(baseConfig(), undefined, emptyCwd);
   assert.ok(template.subject.includes("{{businessName}}"));
   assert.ok(template.body.includes("{{senderName}}"));
-  assert.ok(template.source.endsWith("outreach-template.md"));
+  assert.ok(template.source === "built-in default");
 });
 
 test("missing explicit template path throws ConfigError", () => {

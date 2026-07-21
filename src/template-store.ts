@@ -20,6 +20,28 @@ function ensureDir(): void {
 
 const TEMPLATE_FILE = "template.md";
 
+/** Default email template — bundled in code so it works regardless of pi's compilation layout. */
+export const DEFAULT_TEMPLATE = [
+  "Subject: {{businessName}} × AI",
+  "",
+  "Hi {{businessName}} team,",
+  "",
+  "With AI changing how every industry works, most businesses I speak to are",
+  "fielding questions from their team but aren't sure where to start — what's",
+  "useful, what's hype, what's worth the money.",
+  "",
+  "I run IN4M. We build tailored AI training: we learn your tools and",
+  "workflows first, then teach your team what actually matters. Leadership",
+  "through to devs, half-day to multi-week, in-person or online.",
+  "",
+  "{{offerSummary}}",
+  "",
+  "Open to a short call to see if there's a fit?",
+  "",
+  "{{senderName}}",
+  "IN4M · in4m.au",
+].join("\n");
+
 /** Read persisted template. Returns undefined when not yet saved. */
 export function readTemplateFile(): string | undefined {
   const path = join(storeDir(), TEMPLATE_FILE);

@@ -1,9 +1,8 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import type { OutreachConfig } from "../config.ts";
 import { ConfigError } from "../util/errors.ts";
-import { readTemplateFile } from "../template-store.ts";
+import { readTemplateFile, DEFAULT_TEMPLATE } from "../template-store.ts";
 
 /**
  * Template loading + `{{placeholder}}` rendering.
@@ -26,10 +25,6 @@ export interface RenderedTemplate {
   /** Placeholder names left unresolved (kept visible in the output). */
   unresolved: string[];
 }
-
-const BUNDLED_TEMPLATE_PATH = fileURLToPath(
-  new URL("../../templates/outreach-template.md", import.meta.url),
-);
 
 export function parseTemplate(raw: string, source: string): Template {
   const stripped = raw.replace(/<!--[\s\S]*?-->/g, "");
@@ -81,7 +76,7 @@ export function loadTemplate(
   if (existsSync(local)) {
     return readTemplate(local);
   }
-  return readTemplate(BUNDLED_TEMPLATE_PATH);
+  return parseTemplate(DEFAULT_TEMPLATE, "built-in default");
 }
 
 export function renderTemplate(template: Template, vars: Record<string, string>): RenderedTemplate {
