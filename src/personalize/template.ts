@@ -3,11 +3,13 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { OutreachConfig } from "../config.ts";
 import { ConfigError } from "../util/errors.ts";
+import { readTemplateFile } from "../template-store.ts";
 
 /**
  * Template loading + `{{placeholder}}` rendering.
  *
  * Resolution order: explicit tool param path → OUTREACH_TEMPLATE env →
+ * persisted ~/.pi/.../template.md (from /outreach-template) →
  * ./outreach-template.md in CWD → bundled templates/outreach-template.md.
  */
 
@@ -69,6 +71,11 @@ export function loadTemplate(
       throw new ConfigError(`Template not found at "${config.templatePath}" (OUTREACH_TEMPLATE env var).`);
     }
     return readTemplate(abs);
+  }
+  // Check persisted template from /outreach-template template
+  const persisted = readTemplateFile();
+  if (persisted) {
+    return parseTemplate(persisted, "saved (pi-outreach config)");
   }
   const local = resolve(cwd, "outreach-template.md");
   if (existsSync(local)) {

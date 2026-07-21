@@ -10,6 +10,8 @@ import { renderTemplate, type Template } from "./template.ts";
 
 export interface PersonalizerDeps {
   deepseek?: DeepSeekClient;
+  /** Custom system prompt for DeepSeek. Falls back to built-in default. */
+  systemPrompt?: string;
   onWarn?: (message: string) => void;
 }
 
@@ -47,6 +49,7 @@ export function buildMessages(
   business: Business,
   enrichment: Enrichment,
   template: Template,
+  systemPrompt: string,
 ): ChatMessage[] {
   const context = {
     name: business.name,
@@ -70,7 +73,7 @@ export function buildMessages(
     JSON.stringify(context, null, 2),
   ].join("\n");
   return [
-    { role: "system", content: SYSTEM_PROMPT },
+    { role: "system", content: systemPrompt },
     { role: "user", content: user },
   ];
 }
@@ -101,6 +104,10 @@ export function tryParseEmailJson(text: string): { subject: string; body: string
   return undefined;
 }
 
+function resolveSystemPrompt(deps: PersonalizerDeps): string {
+  return deps.systemPrompt ?? SYSTEM_PROMPT;
+}
+
 export function createPersonalizer(deps: PersonalizerDeps = {}): Personalizer {
   let disabled = !deps.deepseek;
   let disabledReason = deps.deepseek
@@ -129,7 +136,8 @@ export function createPersonalizer(deps: PersonalizerDeps = {}): Personalizer {
       return fallback(disabledReason ?? "personalization disabled");
     }
 
-    const messages = buildMessages(business, enrichment, template);
+    const systemPrompt = resolveSystemPrompt(deps);
+    const messages = buildMessages(business, enrichment, template, systemPrompt);
     try {
       const first = await deps.deepseek.chat(messages, signal);
       const parsed = tryParseEmailJson(first);

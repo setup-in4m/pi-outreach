@@ -129,9 +129,10 @@ test("QA-03: no DeepSeek client at all goes straight to fallback (no calls)", as
 
 test("buildMessages includes business context and caps site text", async () => {
   const bigEnrichment: Enrichment = { ok: true, siteText: "z".repeat(10_000) };
-  const messages = buildMessages(business(), bigEnrichment, template);
+  const sysPrompt = "You are an email rewriting assistant.";
+  const messages = buildMessages(business(), bigEnrichment, template, sysPrompt);
   assert.equal(messages[0].role, "system");
-  assert.ok(messages[0].content.includes("never fabricate"));
+  assert.ok(messages[0].content.includes("email rewriting assistant"));
   assert.ok(messages[1].content.includes("Alpha Plumbing"));
   assert.ok(messages[1].content.includes("Great work"));
   const marker = messages[1].content.indexOf("Business context (JSON):");

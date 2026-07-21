@@ -13,6 +13,8 @@ import { createPersonalizer } from "./personalize/personalizer.ts";
 import { createDraftWriter } from "./output/drafts.ts";
 import { formatReport, runOutreach, type PipelineDeps } from "./pipeline.ts";
 import { outreachSetupHandler } from "./setup.ts";
+import { templateManagerHandler } from "./template-manager.ts";
+import { readSystemPromptFile, DEFAULT_SYSTEM_PROMPT } from "./template-store.ts";
 
 export default function piOutreach(pi: ExtensionAPI): void {
   pi.registerTool({
@@ -81,6 +83,7 @@ export default function piOutreach(pi: ExtensionAPI): void {
         }),
         personalizer: createPersonalizer({
           deepseek: config.deepseekApiKey ? createDeepSeekClient(config) : undefined,
+          systemPrompt: readSystemPromptFile() ?? DEFAULT_SYSTEM_PROMPT,
           onWarn: (m) => progress(`⚠ ${m}`),
         }),
         graph,
@@ -135,5 +138,10 @@ export default function piOutreach(pi: ExtensionAPI): void {
   pi.registerCommand("outreach-setup", {
     description: "Configure API keys for pi-outreach interactively",
     handler: outreachSetupHandler,
+  });
+
+  pi.registerCommand("outreach-template", {
+    description: "View or edit the outreach email template and DeepSeek system prompt",
+    handler: templateManagerHandler,
   });
 }

@@ -95,7 +95,7 @@ test("extension registers the outreach_draft tool and /outreach + /outreach-setu
   const { tools, commands } = loadOutreach();
   assert.equal(tools[0].name, "outreach_draft");
   const names = commands.map((c) => c.name).sort();
-  assert.deepEqual(names, ["outreach", "outreach-setup"]);
+  assert.deepEqual(names, ["outreach", "outreach-setup", "outreach-template"]);
 });
 
 test("QA-02: missing GOOGLE_PLACES_API_KEY → tool returns isError result, not a crash", async () => {
